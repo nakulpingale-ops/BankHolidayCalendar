@@ -5,9 +5,10 @@ import { ChevronRight } from "lucide-react";
 interface BreadcrumbProps {
     stateName: string;
     stateSlug: string;
+    year?: number;
 }
 
-export function Breadcrumb({ stateName, stateSlug }: BreadcrumbProps) {
+export function Breadcrumb({ stateName, stateSlug, year = 2026 }: BreadcrumbProps) {
     // JSON-LD BreadcrumbList Schema
     const breadcrumbSchema = {
         "@context": "https://schema.org",
@@ -23,12 +24,12 @@ export function Breadcrumb({ stateName, stateSlug }: BreadcrumbProps) {
                 "@type": "ListItem",
                 "position": 2,
                 "name": stateName === "All States/UTs" ? "All India" : stateName,
-                "item": `https://bankholidaycalendar.com/${stateSlug}-bank-holiday-2026`
+                "item": `https://bankholidaycalendar.com/${stateSlug}-bank-holiday-${year}`
             },
             {
                 "@type": "ListItem",
                 "position": 3,
-                "name": "2026 Calendar"
+                "name": `${year} Calendar`
             }
         ]
     };
@@ -57,7 +58,7 @@ export function Breadcrumb({ stateName, stateSlug }: BreadcrumbProps) {
                     </li>
                     <li>
                         <a
-                            href={`/${stateSlug}-bank-holiday-2026`}
+                            href={`/${stateSlug}-bank-holiday-${year}`}
                             className="text-[#9ca3af] hover:text-[#14A900] transition-colors duration-200"
                         >
                             {stateName === "All States/UTs" ? "All India" : stateName}
@@ -67,7 +68,7 @@ export function Breadcrumb({ stateName, stateSlug }: BreadcrumbProps) {
                         <ChevronRight className="w-3 h-3 text-gray-500" />
                     </li>
                     <li>
-                        <span className="text-[#9ca3af]">2026 Calendar</span>
+                        <span className="text-[#9ca3af]">{year} Calendar</span>
                     </li>
                 </ol>
             </nav>

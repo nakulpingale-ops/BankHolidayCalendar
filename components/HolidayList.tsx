@@ -10,16 +10,48 @@ import { PrintHeader } from "./PrintHeader";
 import { useSaturdayToggle } from "@/lib/hooks";
 
 export function HolidayList() {
-    const { selectedState, getHolidays, isBankOpen, loading } = useHolidayData();
-    const year = 2026;
+    const { selectedState, getHolidays, isBankOpen, availableYears, loading } = useHolidayData();
     const [toast, setToast] = useState<{ show: boolean; message: string }>({ show: false, message: "" });
 
     // --- Ref for mobile date picker ---
     const dateInputRef = useRef<HTMLInputElement>(null);
 
+    const months = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    ];
+
+    // Dynamically build continuous future/current month slots from available dataset years
+    const visibleMonthSlots = useMemo(() => {
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const currentMonth = now.getMonth();
+        const slots: { key: string; year: number; month: number; label: string }[] = [];
+
+        for (const y of availableYears) {
+            for (let m = 0; m < 12; m++) {
+                if (y > currentYear || (y === currentYear && m >= currentMonth)) {
+                    const key = `${y}-${String(m + 1).padStart(2, "0")}`;
+                    slots.push({ key, year: y, month: m, label: `${months[m]} ${y}` });
+                }
+            }
+        }
+        return slots;
+    }, [availableYears]);
+
+    const defaultMonthKey = useMemo(() => {
+        const now = new Date();
+        const currentKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        if (visibleMonthSlots.some(s => s.key === currentKey)) return currentKey;
+        return visibleMonthSlots[0]?.key ?? "All";
+    }, [visibleMonthSlots]);
+
     // --- View Mode State ---
     const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
-    const [calendarMonth, setCalendarMonth] = useState<number>(() => new Date().getMonth());
+    const [calendarSlot, setCalendarSlot] = useState<{ year: number; month: number }>(() => {
+        const now = new Date();
+        return { year: now.getFullYear(), month: now.getMonth() };
+    });
     const [selectedDateDetails, setSelectedDateDetails] = useState<{ date: Date, holidays: HolidayItem[] } | null>(null);
 
     // --- Date Check Mode State ---
@@ -45,9 +77,9 @@ export function HolidayList() {
         }
     };
 
-    // 1. Get Full List
+    // 1. Get Full List across all available dataset years
     const allHolidays = useMemo(() => {
-        const rawHolidays = getHolidays(selectedState, year);
+        const rawHolidays = availableYears.flatMap(y => getHolidays(selectedState, y));
 
         // Sundays and 2nd/4th Saturdays are now included in the result of getHolidays()
         // We just enrich them with flags for UI styling
@@ -66,28 +98,34 @@ export function HolidayList() {
             return { ...h, isSaturdayClosure, isSundayClosure: isSun };
         });
 
+        combined.sort((a, b) => a.date.getTime() - b.date.getTime());
         return combined as (HolidayItem & { isSaturdayClosure: boolean; isSundayClosure: boolean })[];
-    }, [selectedState, getHolidays, year]);
+    }, [selectedState, getHolidays, availableYears]);
 
-    // 2. Month Filtering (Control Bar)
-    const [selectedMonth, setSelectedMonth] = useState<number | "All">("All");
+    // 2. Month Filtering (Control Bar) — continuous "YYYY-MM" key or "All"
+    const [selectedMonth, setSelectedMonth] = useState<string>("All");
 
-    // Reset to current month when state changes, unless date check is active
+    // Reset to current/first available month when state or available slots change, unless date check is active
     useEffect(() => {
         if (!checkDate) {
-            const currentMonth = new Date().getMonth();
-            setSelectedMonth(currentMonth);
-            setCalendarMonth(currentMonth);
+            setSelectedMonth(defaultMonthKey);
+            const matched = visibleMonthSlots.find(s => s.key === defaultMonthKey);
+            if (matched) {
+                setCalendarSlot({ year: matched.year, month: matched.month });
+            }
             setSelectedDateDetails(null);
         }
-    }, [selectedState, checkDate]);
+    }, [selectedState, checkDate, defaultMonthKey, visibleMonthSlots]);
 
-    // Sync Calendar Month with Filter
+    // Sync Calendar Slot with Filter
     useEffect(() => {
         if (selectedMonth !== "All" && !checkDate) {
-            setCalendarMonth(Number(selectedMonth));
+            const matched = visibleMonthSlots.find(s => s.key === selectedMonth);
+            if (matched) {
+                setCalendarSlot({ year: matched.year, month: matched.month });
+            }
         }
-    }, [selectedMonth, checkDate]);
+    }, [selectedMonth, checkDate, visibleMonthSlots]);
 
     // Handle Date Check Logic
     useEffect(() => {
@@ -112,45 +150,55 @@ export function HolidayList() {
 
     const filteredHolidays = useMemo(() => {
         let list = includeSaturdayClosures ? allHolidays : allHolidays.filter(h => !h.isSaturdayClosure && !h.isSundayClosure);
-        if (selectedMonth === "All") return list;
-        return list.filter(h => getMonth(h.date) === selectedMonth);
-    }, [allHolidays, selectedMonth, includeSaturdayClosures]);
-
-    const months = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-    ];
+        if (selectedMonth === "All") {
+            const firstSlot = visibleMonthSlots[0];
+            if (!firstSlot) return list;
+            const minDate = new Date(firstSlot.year, firstSlot.month, 1);
+            return list.filter(h => h.date >= minDate);
+        }
+        const [yStr, mStr] = selectedMonth.split("-");
+        const targetYear = Number(yStr);
+        const targetMonth = Number(mStr) - 1;
+        return list.filter(h => h.date.getFullYear() === targetYear && getMonth(h.date) === targetMonth);
+    }, [allHolidays, selectedMonth, includeSaturdayClosures, visibleMonthSlots]);
 
     // --- Calendar View Helpers ---
     const calendarDays = useMemo(() => {
-        const firstDay = new Date(year, calendarMonth, 1);
-        const lastDay = new Date(year, calendarMonth + 1, 0);
+        const firstDay = new Date(calendarSlot.year, calendarSlot.month, 1);
+        const lastDay = new Date(calendarSlot.year, calendarSlot.month + 1, 0);
         const days = [];
-        const startPadding = firstDay.getDay(); // 0 (Sun) to 6 (Sat)
+        let startPadding = firstDay.getDay() - 1;
+        if (startPadding < 0) startPadding = 6;
         const totalDays = lastDay.getDate();
 
         // Padding
         for (let i = 0; i < startPadding; i++) days.push(null);
         // Days
-        for (let i = 1; i <= totalDays; i++) days.push(new Date(year, calendarMonth, i));
+        for (let i = 1; i <= totalDays; i++) days.push(new Date(calendarSlot.year, calendarSlot.month, i));
 
         return days;
-    }, [calendarMonth, year]);
+    }, [calendarSlot]);
 
     const holidaysInCalendarMonth = useMemo(() => {
-        return filteredHolidays.filter(h => getMonth(h.date) === calendarMonth);
-    }, [filteredHolidays, calendarMonth]);
+        return filteredHolidays.filter(
+            h => h.date.getFullYear() === calendarSlot.year && getMonth(h.date) === calendarSlot.month
+        );
+    }, [filteredHolidays, calendarSlot]);
 
     const getHolidaysForDate = (date: Date) => {
         return holidaysInCalendarMonth.filter(h => format(h.date, "yyyy-MM-dd") === format(date, "yyyy-MM-dd"));
     };
 
     const handleMonthNav = (direction: -1 | 1) => {
-        let newMonth = calendarMonth + direction;
-        if (newMonth < 0) newMonth = 11;
-        if (newMonth > 11) newMonth = 0;
-        setCalendarMonth(newMonth);
-        setSelectedMonth(newMonth);
+        if (visibleMonthSlots.length === 0) return;
+        const currentKey = `${calendarSlot.year}-${String(calendarSlot.month + 1).padStart(2, "0")}`;
+        const currentIdx = visibleMonthSlots.findIndex(s => s.key === currentKey);
+        const nextIdx = currentIdx === -1
+            ? 0
+            : (currentIdx + direction + visibleMonthSlots.length) % visibleMonthSlots.length;
+        const nextSlot = visibleMonthSlots[nextIdx];
+        setCalendarSlot({ year: nextSlot.year, month: nextSlot.month });
+        setSelectedMonth(nextSlot.key);
         setSelectedDateDetails(null);
     };
 
@@ -165,9 +213,10 @@ export function HolidayList() {
 
     // --- Action Handlers ---
     const handleShare = async () => {
+        const yearLabel = calendarSlot.year;
         const shareData = {
-            title: `${selectedState} Bank Holidays ${year}`,
-            text: `Check out the complete list of bank holidays in ${selectedState} for ${year}.`,
+            title: `${selectedState} Bank Holidays ${yearLabel}`,
+            text: `Check out the complete list of bank holidays in ${selectedState} for ${yearLabel}.`,
             url: window.location.href,
         };
 
@@ -240,8 +289,8 @@ export function HolidayList() {
         <section id="state-holidays-complete-list" className="w-full pt-0 -mt-[9px] pb-0 mb-8 text-white relative z-20">
             <div className="w-full max-w-none px-4 sm:max-w-[1050px] sm:mx-auto">
                 {/* LIST BOX WRAPPER */}
-                <div className="w-full flex flex-col border-0 md:border md:border-[#2563eb]/45 md:rounded-xl md:bg-[#121212]/80 md:shadow-2xl">
-                    <div className="w-full mb-0 sticky top-20 z-30 p-2 sm:p-2 border-b-0 sm:border-b sm:border-white/10 bg-transparent sm:bg-[#0e0a18]/95 sm:backdrop-blur-md sm:rounded-t-xl print:hidden">
+                <div className="w-full flex flex-col border border-[#2563eb]/45 rounded-xl bg-[#121212]/80 shadow-2xl">
+                    <div className="w-full mb-0 sticky top-20 z-30 p-2 sm:p-2 border-b border-white/10 bg-[#0e0a18]/95 backdrop-blur-md rounded-t-xl print:hidden">
 
                         {/* Unified Header: Dropdown + Date Check + View Toggle */}
                         <div className="flex items-center justify-between gap-2 sm:gap-4 flex-nowrap">
@@ -256,15 +305,15 @@ export function HolidayList() {
                                         value={selectedMonth}
                                         onChange={(e) => {
                                             if (checkDate) setCheckDate(""); // Clear date check if changing month
-                                            setSelectedMonth(e.target.value === "All" ? "All" : Number(e.target.value));
+                                            setSelectedMonth(e.target.value);
                                         }}
                                         disabled={!!checkDate}
-                                        className="h-9 w-auto min-w-[110px] md:w-[140px] rounded-xl border-0 bg-[#2563eb] px-2 sm:px-3 text-sm text-white font-medium outline-none appearance-none hover:bg-[#1d4ed8] focus:ring-[0.5px] focus:ring-white/30 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                        className="h-10 w-auto min-w-[110px] md:w-[140px] rounded-xl border-0 bg-[#2563eb] px-2 sm:px-3 text-sm text-white font-medium outline-none appearance-none hover:bg-[#1d4ed8] focus:ring-[0.5px] focus:ring-white/30 shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                         title={checkDate ? "Clear date to browse months" : "Select Month"}
                                     >
                                         <option value="All" className="bg-[#0e0a18] text-white">All months</option>
-                                        {months.map((m, idx) => (
-                                            <option key={m} value={idx} className="bg-[#0e0a18] text-white">{m} {year}</option>
+                                        {visibleMonthSlots.map((slot) => (
+                                            <option key={slot.key} value={slot.key} className="bg-[#0e0a18] text-white">{slot.label}</option>
                                         ))}
                                     </select>
                                     <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-white">
@@ -292,7 +341,7 @@ export function HolidayList() {
                                                 }
                                             }
                                         }}
-                                        className="h-9 w-9 shrink-0 flex items-center justify-center rounded-xl bg-[#2563eb] border-white/20 hover:bg-[#1d4ed8] text-white transition-all active:scale-95 shadow-lg"
+                                        className="h-10 w-10 shrink-0 flex items-center justify-center rounded-xl bg-[#2563eb] border-white/20 hover:bg-[#1d4ed8] text-white transition-all active:scale-95 shadow-lg"
                                         title="Select a custom date"
                                         aria-label="Select a custom date"
                                     >
@@ -325,7 +374,7 @@ export function HolidayList() {
                                         type="date"
                                         value={checkDate}
                                         onChange={(e) => setCheckDate(e.target.value)}
-                                        className="h-9 w-auto min-w-[128px] md:w-[140px] rounded-xl border px-2 sm:px-3 text-sm outline-none transition-colors uppercase appearance-none
+                                        className="h-10 w-auto min-w-[128px] md:w-[140px] rounded-xl border px-2 sm:px-3 text-sm outline-none transition-colors uppercase appearance-none
                                             text-white/90
                                             bg-black/20
                                             border-white/10
@@ -339,7 +388,7 @@ export function HolidayList() {
                                     {checkDate && (
                                         <button
                                             onClick={() => setCheckDate("")}
-                                            className="h-9 px-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs text-white/70 transition-colors"
+                                            className="h-10 px-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs text-white/70 transition-colors"
                                             title="Clear date and return to list"
                                         >
                                             Clear
@@ -407,7 +456,9 @@ export function HolidayList() {
                                     {/* Helper message */}
                                     <div className="px-4 py-2 text-xs text-gray-400 bg-white/5 border-b border-white/10">
                                         Result for <span className="text-white font-bold">{format(dateCheckResult.date, "dd MMM yyyy")}</span> ({selectedState})
-                                        {dateCheckResult.date.getFullYear() !== 2026 && <span className="ml-2 text-red-400 font-bold">(Note: Showing data for 2026 only)</span>}
+                                        {!availableYears.includes(dateCheckResult.date.getFullYear()) && (
+                                            <span className="ml-2 text-red-400 font-bold">(Note: Official holiday CSV data available for {availableYears.join(", ")})</span>
+                                        )}
                                     </div>
 
                                     {/* Result Table (Desktop) */}
@@ -418,7 +469,7 @@ export function HolidayList() {
                                                     <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-[120px] print:text-black print:p-2 print:border-b print:border-black whitespace-nowrap">Date</th>
                                                     <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-[80px] print:text-black print:p-2 print:border-b print:border-black">Day</th>
                                                     <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider print:text-black print:p-2 print:border-b print:border-black">Holiday Name</th>
-                                                    <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-[110px] print:text-black print:p-2 print:border-b print:border-black">Status</th>
+                                                    <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-[130px] print:text-black print:p-2 print:border-b print:border-black">Status</th>
                                                     <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-[110px] print:text-black print:p-2 print:border-b print:border-black">Type</th>
                                                 </tr>
                                             </thead>
@@ -494,7 +545,7 @@ export function HolidayList() {
                                                         <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-[80px] print:text-black print:p-2 print:border-b print:border-black">Day</th>
                                                         <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider print:text-black print:p-2 print:border-b print:border-black">Holiday Name</th>
                                                         <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-[140px] print:text-black print:p-2 print:border-b print:border-black whitespace-nowrap">Days Remaining</th>
-                                                        <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-[110px] print:text-black print:p-2 print:border-b print:border-black">Status</th>
+                                                        <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-[130px] print:text-black print:p-2 print:border-b print:border-black">Status</th>
                                                         <th className="p-4 text-xs font-bold text-gray-500 uppercase tracking-wider w-[110px] print:text-black print:p-2 print:border-b print:border-black">Type</th>
                                                     </tr>
                                                 </thead>
@@ -563,7 +614,7 @@ export function HolidayList() {
                             <div className="w-full p-2">
                                 {/* Calendar Header */}
                                 <div className="flex items-center justify-between mb-4 px-2 pt-2">
-                                    <h3 className="text-xl font-bold text-white">{getMonthName(calendarMonth)} {year}</h3>
+                                    <h3 className="text-xl font-bold text-white">{getMonthName(calendarSlot.month)} {calendarSlot.year}</h3>
                                     <div className="flex gap-2">
                                         <button onClick={() => handleMonthNav(-1)} className="p-1 rounded hover:bg-white/10">
                                             <ChevronLeft className="w-5 h-5 text-gray-400" />
@@ -577,7 +628,7 @@ export function HolidayList() {
                                 {/* Calendar Grid */}
                                 <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-4">
                                     {/* Weekday Labels */}
-                                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                                    {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
                                         <div key={day} className={`text-center text-xs font-medium py-2 ${day === 'Sun' ? 'text-red-400' : 'text-gray-500'}`}>
                                             {day}
                                         </div>

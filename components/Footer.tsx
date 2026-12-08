@@ -37,6 +37,7 @@ function FooterContent() {
                         <h3 className="text-[12px] font-bold text-[#2563eb] uppercase tracking-widest">POPULAR PAGES</h3>
                         <div className="flex flex-col gap-3">
                             <Link href="/all-bank-holiday-2026" className="text-[14px] text-[#e5e7eb] hover:text-[#2563eb] transition-colors duration-300">All Bank Holidays 2026</Link>
+                            <Link href="/all-bank-holiday-2027" className="text-[14px] text-[#e5e7eb] hover:text-[#2563eb] transition-colors duration-300">All Bank Holidays 2027</Link>
                             {/* Removed 2025 Link as per request */}
                             <Link href={todayHref} className="text-[14px] text-[#e5e7eb] hover:text-[#2563eb] transition-colors duration-300">Bank Holiday Today</Link>
                             <Link href={tomorrowHref} className="text-[14px] text-[#e5e7eb] hover:text-[#2563eb] transition-colors duration-300">Bank Holiday Tomorrow</Link>

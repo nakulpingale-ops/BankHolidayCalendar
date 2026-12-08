@@ -28,36 +28,35 @@ export function Header() {
                     </span>
                 </div>
 
-                <div className="flex items-center gap-4 md:gap-8 min-w-0 flex-shrink">
+                <div className="flex items-center gap-3 md:gap-6 min-w-0 flex-shrink">
                     <Link
                         href="/all-bank-holiday-2026"
-                        className="flex items-center gap-1 md:gap-2 text-xs font-medium text-gray-300 hover:text-[#2563eb] transition-colors group flex-shrink-0"
-                        onClick={(e) => {
+                        className="flex items-center gap-1 md:gap-1.5 text-xs font-medium text-gray-300 hover:text-[#2563eb] transition-colors group flex-shrink-0"
+                        onClick={() => {
                             // Scroll to top when clicking, especially for same-page navigation
                             setTimeout(() => {
                                 window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
                             }, 100);
                         }}
                     >
-                        <div
-                            className="w-4 h-4 bg-[#ffc61c] animate-icon-pulse flex-shrink-0"
-                            style={{
-                                maskImage: 'url(/lightning.png)',
-                                maskSize: 'contain',
-                                maskRepeat: 'no-repeat',
-                                maskPosition: 'center',
-                                WebkitMaskImage: 'url(/lightning.png)',
-                                WebkitMaskSize: 'contain',
-                                WebkitMaskRepeat: 'no-repeat',
-                                WebkitMaskPosition: 'center'
-                            }}
-                        />
                         <span className="md:hidden text-[#ffc61c] text-xs font-bold whitespace-nowrap">2026 List</span>
-                        <span className="hidden md:inline whitespace-nowrap">Complete Bank Holiday List 2026</span>
+                        <span className="hidden md:inline whitespace-nowrap">Bank Holiday List 2026</span>
+                    </Link>
+                    <Link
+                        href="/all-bank-holiday-2027"
+                        className="flex items-center gap-1 md:gap-1.5 text-xs font-medium text-gray-300 hover:text-[#2563eb] transition-colors group flex-shrink-0 border-l border-white/10 pl-3 md:pl-4"
+                        onClick={() => {
+                            setTimeout(() => {
+                                window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+                            }, 100);
+                        }}
+                    >
+                        <span className="md:hidden text-[#ffc61c] text-xs font-bold whitespace-nowrap">2027 List</span>
+                        <span className="hidden md:inline whitespace-nowrap">Bank Holiday List 2027</span>
                     </Link>
                     <Link
                         href="/bank-helplines"
-                        className="flex items-center gap-1 md:gap-2 text-xs font-medium text-gray-300 hover:text-[#2563eb] transition-colors group flex-shrink-0 border-l border-white/10 pl-4"
+                        className="flex items-center gap-1 md:gap-2 text-xs font-medium text-gray-300 hover:text-[#2563eb] transition-colors group flex-shrink-0 border-l border-white/10 pl-3 md:pl-4"
                         onClick={() => {
                             setTimeout(() => {
                                 window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
@@ -68,7 +67,7 @@ export function Header() {
                         <span className="md:hidden text-xs font-bold whitespace-nowrap">Helplines</span>
                         <span className="hidden md:inline whitespace-nowrap">Bank Helplines</span>
                     </Link>
-                    
+
                     <div className="flex items-center flex-shrink-0 border-l border-white/10 pl-3 md:pl-4">
                         {/* Mobile: Link directly to Play Store */}
                         <Link
@@ -93,16 +92,16 @@ export function Header() {
                             className="hidden md:flex items-center gap-2 text-xs font-medium text-gray-300 hover:text-[#2563eb] transition-colors group"
                             aria-label="Open download QR code modal"
                         >
-                            <Download className="w-3.5 h-3.5 text-[#2563eb]" />
+                            <Download className="w-3.5 h-3.5 text-white" />
                             <span className="whitespace-nowrap">Download App</span>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <DownloadQRModal 
-                isOpen={isQRModalOpen} 
-                onClose={() => setIsQRModalOpen(false)} 
+            <DownloadQRModal
+                isOpen={isQRModalOpen}
+                onClose={() => setIsQRModalOpen(false)}
             />
         </header>
     );

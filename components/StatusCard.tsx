@@ -13,8 +13,7 @@ interface StatusCardProps {
 }
 
 export function StatusCard({ label, date, state, status, headingLevel = "h2" }: StatusCardProps) {
-    const isDigitalOpen = true;
-    const isPhysicalOpen = status.isOpen;
+
 
     // ... existing status logic ...
 
@@ -35,23 +34,20 @@ export function StatusCard({ label, date, state, status, headingLevel = "h2" }: 
 
     // ... (rest of the component logic until return statement)
 
-    const services = [
-        { name: "RTGS / NEFT", available: isDigitalOpen },
-        { name: "UPI / IMPS", available: isDigitalOpen },
-        { name: "Cheque Clearing", available: isPhysicalOpen },
-        { name: "Forex Windows", available: isPhysicalOpen },
-    ];
+
 
     // Tooltip logic removed natively inline.
 
     const [flash, setFlash] = useState(false);
+    const [showInfo, setShowInfo] = useState(false);
 
     // Trigger pulse animation on state change
     useEffect(() => {
         setFlash(true);
+        setShowInfo(false);
         const timer = setTimeout(() => setFlash(false), 250);
         return () => clearTimeout(timer);
-    }, [state]);
+    }, [state, date, status]);
 
     // Flash theme configuration
     const flashTheme = status.isOpen
@@ -60,26 +56,26 @@ export function StatusCard({ label, date, state, status, headingLevel = "h2" }: 
 
     return (
         <div
-            className={`w-full flex flex-col h-full rounded-xl border-[0.5px] px-4 sm:px-6 pt-3 pb-5 sm:py-5 relative overflow-hidden transition-colors duration-150 group/card ${flash
+            className={`w-full flex flex-col h-full rounded-xl border-[0.5px] px-4 sm:px-6 pt-3 pb-4 sm:pt-3 sm:pb-4 relative overflow-hidden transition-colors duration-150 group/card ${flash
                 ? "border-[#2563eb] bg-[#2563eb]/10 shadow-[0_0_30px_rgba(125,60,255,0.3)]"
                 : `${status.isOpen ? "border-[#14a900]" : "border-[#850000]"} bg-[#0E0B18] backdrop-blur-sm shadow-xl`
-                } min-h-[220px] md:min-h-0`}
+                } min-h-[160px] md:min-h-0`}
         >
             {/* Header Area - Refactored for Mobile 2-Row Layout */}
-            <HeadingTag className="flex flex-col gap-0.5 mt-4 mb-[3px] w-full md:block relative">
+            <HeadingTag className="flex flex-col gap-0.5 mt-1 mb-[3px] w-full md:block relative">
                 {/* Mobile Row 1: Label + Date */}
                 <span className="flex justify-between items-start md:contents w-full">
                     <span className="text-xl text-white font-medium tracking-normal whitespace-nowrap md:whitespace-normal md:text-left md:block md:w-full order-1 md:order-none">Are banks open</span>
 
                     {/* Date - Relative on Mobile, Absolute on Desktop */}
-                    <span className="text-gray-400 font-medium text-lg whitespace-nowrap order-2 md:order-none md:absolute md:top-[-26px] md:right-[-0rem]">
+                    <span className="text-gray-400 font-medium text-lg whitespace-nowrap order-2 md:order-none md:absolute md:top-0 md:right-0">
                         {format(date, "d MMM yyyy")}
                     </span>
                 </span>
 
                 {/* Mobile Row 2 / Desktop Line 2: Big Word */}
                 <span
-                    className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-normal uppercase leading-none text-white block md:text-left md:mt-[-6px]"
+                    className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black tracking-normal uppercase leading-none text-white block md:text-left md:mt-[-6px]"
                 >
                     {label}?
                 </span>
@@ -103,40 +99,29 @@ export function StatusCard({ label, date, state, status, headingLevel = "h2" }: 
                                     <span>
                                         <span className="font-bold">{status.isOpen ? "YES." : "NO."}</span> Banks are {status.isOpen ? "open" : "closed"} {label.toLowerCase()} in
                                     </span>
-                                    <span>{state}</span>
+                                    <span className="inline-flex items-center gap-1.5">{state}
+                                        <Info onClick={() => setShowInfo(!showInfo)} className="w-4 h-4 opacity-80 cursor-pointer hover:opacity-100 shrink-0" />
+                                    </span>
                                 </span>
                             ) : status.isOpen ? (
-                                <>
-                                    <span className="font-bold">YES.</span> Banks are open {label.toLowerCase()} in {state}
-                                </>
+                                <span className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                                    <span><span className="font-bold">YES.</span> Banks are open {label.toLowerCase()} in {state}</span>
+                                    <Info onClick={() => setShowInfo(!showInfo)} className="w-4 h-4 opacity-80 cursor-pointer hover:opacity-100 shrink-0" />
+                                </span>
                             ) : (
-                                <>
-                                    <span className="font-bold">NO.</span> Banks are closed {label.toLowerCase()} in {state}
-                                </>
+                                <span className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                                    <span><span className="font-bold">NO.</span> Banks are closed {label.toLowerCase()} in {state}</span>
+                                    <Info onClick={() => setShowInfo(!showInfo)} className="w-4 h-4 opacity-80 cursor-pointer hover:opacity-100 shrink-0" />
+                                </span>
                             )}
                         </span>
-                        
-                        <span className="flex items-center gap-1.5 text-[13px] text-white/90 font-medium mt-0.5">
-                            <Info className="w-4 h-4 opacity-80" />
-                            {status.isOpen ? "Regular Working Day" : status.reason}
-                        </span>
-                    </div>
-                </div>
 
-                {/* Services Footer */}
-                <div className="flex flex-wrap gap-x-6 gap-y-2 justify-start md:justify-center">
-                    {services.map((service) => (
-                        <div key={service.name} className="flex items-center gap-2">
-                            <div
-                                className="w-2.5 h-2.5 rounded-full liveGlow transition-colors duration-300"
-                                data-status={service.available ? "open" : "closed"}
-                                style={{
-                                    backgroundColor: service.available ? "rgb(34, 197, 94)" : "rgb(239, 68, 68)"
-                                }}
-                            />
-                            <span className="text-gray-300 text-xs font-medium">{service.name}</span>
-                        </div>
-                    ))}
+                        {showInfo && (
+                            <div className="mt-2 px-3 py-2 bg-[#1a1625] text-white/90 text-[13px] font-medium rounded-lg shadow-xl border border-white/10 relative z-20 w-fit max-w-[95%] mx-auto text-center">
+                                {status.isOpen ? "Regular Working Day" : status.reason}
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>

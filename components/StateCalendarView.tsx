@@ -24,9 +24,10 @@ interface StateCalendarViewProps {
     slug: string;
     initialStateName: string;
     initialHolidays?: CsvHolidayRow[];
+    year?: number;
 }
 
-export function StateCalendarView({ slug, initialStateName, initialHolidays }: StateCalendarViewProps) {
+export function StateCalendarView({ slug, initialStateName, initialHolidays, year = 2026 }: StateCalendarViewProps) {
     const { getHolidays: contextGetHolidays, holidays: contextHolidays, selectedState: contextSelectedState, loading: contextLoading } = useHolidayData();
     const [stateName, setStateName] = useState(initialStateName);
     const [selectedMonth, setSelectedMonth] = useState<number | "all">("all");
@@ -61,13 +62,13 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
 
 
     if (stateName === "All States/UTs") {
-        // Convert raw CSV rows to rich HolidayItems
+        // Convert raw CSV rows to rich HolidayItems for the active year
         const csvItems = holidaysSource
             .map(row => normalizeCsvRow(row))
-            .filter((item): item is HolidayItem => item !== null);
+            .filter((item): item is HolidayItem => item !== null && item.date.getFullYear() === year);
 
         // Generate Generic Saturdays (applicable to all)
-        const saturdayItems = computeBankingHolidays(2026, "All States");
+        const saturdayItems = computeBankingHolidays(year, "All States");
 
         // Merge
         displayedHolidays = [...csvItems, ...saturdayItems];
@@ -79,7 +80,7 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
     } else {
         // Use local helper if source is our passed prop, or context helper
         // Actually getCombinedHolidays works with raw rows, so we can always use it directly if we have rows
-        displayedHolidays = getCombinedHolidays(holidaysSource, stateName, 2026);
+        displayedHolidays = getCombinedHolidays(holidaysSource, stateName, year);
 
         if (selectedMonth !== "all") {
             displayedHolidays = displayedHolidays.filter(h => h.date.getMonth() === selectedMonth);
@@ -117,8 +118,8 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
     const insights = useMemo(() => {
         // Use full year list for insights, independent of month filter
         const fullYearHolidays = stateName === "All States/UTs"
-            ? holidaysSource.map(row => normalizeCsvRow(row)).filter((item): item is HolidayItem => item !== null)
-            : getCombinedHolidays(holidaysSource, stateName, 2026);
+            ? holidaysSource.map(row => normalizeCsvRow(row)).filter((item): item is HolidayItem => item !== null && item.date.getFullYear() === year)
+            : getCombinedHolidays(holidaysSource, stateName, year);
 
         // 1. Total Count (Official vs Saturday)
         const officialHolidays = fullYearHolidays.filter(h => !h.name.toLowerCase().includes("saturday") && h.type !== "Banking");
@@ -146,7 +147,7 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
         return {
             totalOfficial: officialHolidays.length,
             totalSaturdays: saturdayCount,
-            nextHoliday: nextHoliday ? `${nextHoliday.name} on ${format(nextHoliday.date, "dd MMM")}` : "None in 2026",
+            nextHoliday: nextHoliday ? `${nextHoliday.name} on ${format(nextHoliday.date, "dd MMM")}` : `None in ${year}`,
             topMonths,
             majorNames
         };
@@ -160,8 +161,8 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
     ];
 
     const months = eachMonthOfInterval({
-        start: new Date(2026, 0, 1),
-        end: new Date(2026, 11, 31)
+        start: new Date(year, 0, 1),
+        end: new Date(year, 11, 31)
     });
 
     // --- Interactive Handlers ---
@@ -169,8 +170,8 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
     const handleShare = async () => {
         if (visibleHolidays.length === 0) return;
         const shareData = {
-            title: `Bank Holiday Calendar 2026 - ${stateName}`,
-            text: `Check out the official Bank Holiday Calendar 2026 for ${stateName}`,
+            title: `Bank Holiday Calendar ${year} - ${stateName}`,
+            text: `Check out the official Bank Holiday Calendar ${year} for ${stateName}`,
             url: window.location.href,
         };
 
@@ -202,6 +203,7 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
                 <Breadcrumb
                     stateName={stateName}
                     stateSlug={stateName === "All States/UTs" ? "all" : stateToSlug(stateName)}
+                    year={year}
                 />
             </div>
 
@@ -210,7 +212,7 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
                 <h1 className="font-black text-white uppercase tracking-tighter leading-none">
                     <span className="block text-[32px] md:text-[56px] md:whitespace-nowrap">
                         <span className="block md:inline">ANNUAL BANKING</span>
-                        <span className="block md:inline"> CALENDAR 2026</span>
+                        <span className="block md:inline"> CALENDAR {year}</span>
                     </span>
                     <span className="block mt-[3px] md:-mt-1 text-[#2563eb] text-[24px] md:text-[42px]">{stateName === "All States/UTs" ? "ALL INDIA" : stateName}</span>
                 </h1>
@@ -224,7 +226,7 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
                         <div className="flex items-center gap-2 mb-4 border-b border-white/10 pb-2">
                             <TrendingUp className="w-5 h-5 text-[#2563eb]" />
                             <h2 className="text-lg font-bold text-white uppercase tracking-wide">
-                                State Holiday Insights (2026)
+                                State Holiday Insights ({year})
                             </h2>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -275,10 +277,10 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
                                     value={stateName}
                                     onChange={(val) => {
                                         if (val === "All States/UTs") {
-                                            window.location.href = "/all-bank-holiday-2026";
+                                            window.location.href = `/all-bank-holiday-${year}`;
                                         } else {
                                             const slug = stateToSlug(val);
-                                            window.location.href = `/${slug}-bank-holiday-2026`;
+                                            window.location.href = `/${slug}-bank-holiday-${year}`;
                                         }
                                     }}
                                     options={innerStateOptions}
@@ -304,7 +306,7 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
                                         className="h-[38px] w-full md:min-w-[200px] px-3 py-2 hover:border-[#2563eb] transition-colors"
                                     />
                                 </div>
-                                
+
                                 {/* Saturday Toggle - Mobile Only */}
                                 <label className="flex md:hidden items-center gap-2 cursor-pointer group mb-1.5 focus:outline-none">
                                     <span className="text-xs text-white/70 group-hover:text-white transition-colors select-none leading-tight text-right">
@@ -514,7 +516,7 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
                         </p>
                         {visibleHolidays.some(h => h.date.getDay() === 1 || h.date.getDay() === 5) && (
                             <p className="text-sm text-[#2563eb] font-medium">
-                                Several holidays in 2026 fall on a Friday or Monday, creating long weekends. Check the list for details.
+                                Several holidays in {year} fall on a Friday or Monday, creating long weekends. Check the list for details.
                             </p>
                         )}
                     </div>
@@ -524,12 +526,12 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
             {/* Browse All States - Crawlable Links for SEO */}
             {stateName === "All States/UTs" ? (
                 <section className="w-full max-w-[1050px] mx-auto px-4 print:hidden">
-                    <h2 className="text-lg font-bold text-white mb-4 uppercase tracking-wide">Browse State-wise Bank Holidays 2026</h2>
+                    <h2 className="text-lg font-bold text-white mb-4 uppercase tracking-wide">Browse State-wise Bank Holidays {year}</h2>
                     <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
                         {INDIAN_STATES.map((state) => (
                             <Link
                                 key={state}
-                                href={`/${stateToSlug(state)}-bank-holiday-2026`}
+                                href={`/${stateToSlug(state)}-bank-holiday-${year}`}
                                 className="text-sm text-[#e5e7eb] hover:text-[#2563eb] transition-colors py-1"
                             >
                                 {state}
@@ -539,7 +541,7 @@ export function StateCalendarView({ slug, initialStateName, initialHolidays }: S
                 </section>
             ) : (
                 <section className="w-full max-w-[1050px] mx-auto px-4 -mt-[13px] print:hidden">
-                    <CompareStates currentState={stateName} />
+                    <CompareStates currentState={stateName} year={year} />
                 </section>
             )}
 

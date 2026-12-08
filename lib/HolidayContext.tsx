@@ -7,6 +7,7 @@ import {
     fetchHolidaysCsv,
     CsvHolidayRow,
     getCombinedHolidays,
+    getAvailableHolidayYears,
     HolidayItem,
     normalizeKey,
     warnIfNoHolidayToday,
@@ -24,6 +25,7 @@ interface HolidayContextType {
     selectedState: string;
     setSelectedState: (state: string) => void;
     detectUserLocation: () => Promise<string>;
+    availableYears: number[];
     loading: boolean;
 }
 
@@ -136,8 +138,8 @@ export function HolidayProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const isBankOpen = (date: Date, state: string): BankStatus => {
-        // 1. Global Rule: 1st Jan 2026 is CLOSED only for specific states
-        if (isSameDay(date, new Date(2026, 0, 1))) {
+        // 1. Global Rule: 1st Jan is CLOSED only for specific states
+        if (date.getMonth() === 0 && date.getDate() === 1) {
             const closedStates = [
                 "Tamil Nadu", "West Bengal", "Sikkim", "Mizoram",
                 "Manipur", "Arunachal Pradesh", "Meghalaya", "Nagaland"
@@ -151,8 +153,8 @@ export function HolidayProvider({ children }: { children: React.ReactNode }) {
             // For other states, it enters normal flow (likely open unless Sunday/CSV says otherwise)
         }
 
-        // 2. Check CSV for specific holidays
-        const holiday = holidays.find((h) => {
+        // 2. Check CSV for specific holidays (retain all distinct holidays on the same date)
+        const matchingHolidays = holidays.filter((h) => {
             // CSV format is dd-MM-yyyy (e.g. "21-03-2026" = 21 March 2026)
             let holidayDate = parse(h.Date, "dd-MM-yyyy", new Date());
             // Fallback to yyyy-MM-dd if first parse fails
@@ -172,8 +174,9 @@ export function HolidayProvider({ children }: { children: React.ReactNode }) {
             );
         });
 
-        if (holiday) {
-            return { isOpen: false, reason: holiday["Holiday"], type: "holiday" };
+        if (matchingHolidays.length > 0) {
+            const uniqueNames = Array.from(new Set(matchingHolidays.map(h => h["Holiday"].trim()).filter(Boolean)));
+            return { isOpen: false, reason: uniqueNames.join(" / "), type: "holiday" };
         }
 
         // 3. Check Sundays
@@ -200,8 +203,10 @@ export function HolidayProvider({ children }: { children: React.ReactNode }) {
         return getCombinedHolidays(holidays, state, year);
     }
 
+    const availableYears = React.useMemo(() => getAvailableHolidayYears(holidays), [holidays]);
+
     return (
-        <HolidayContext.Provider value={{ holidays, isBankOpen, getHolidays, selectedState, setSelectedState, detectUserLocation, loading }}>
+        <HolidayContext.Provider value={{ holidays, isBankOpen, getHolidays, selectedState, setSelectedState, detectUserLocation, availableYears, loading }}>
             {children}
         </HolidayContext.Provider>
     );

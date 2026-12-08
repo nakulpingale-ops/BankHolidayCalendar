@@ -24,7 +24,7 @@ export function Hero() {
     const statusTomorrow = isBankOpen(tomorrow, selectedState);
 
     return (
-        <section id="quick-status" className="w-full text-white mt-[-22px] print:hidden">
+        <section id="quick-status" className="w-full text-white mt-[-22px] -mb-[12px] print:hidden">
             <div className="w-full max-w-none px-4 sm:max-w-[1050px] sm:mx-auto">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-0">
                     <div className="flex flex-col">

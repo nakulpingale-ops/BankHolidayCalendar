@@ -6,14 +6,19 @@ import { StateCalendarView } from "@/components/StateCalendarView";
 import { getCombinedHolidays, CsvHolidayRow, fetchHolidaysCsv } from "@/src/lib/holidays";
 
 const BASE_URL = "https://bankholidaycalendar.com";
+const SUPPORTED_YEARS = [2026, 2027] as const;
 
-
+function parseCalendarSlug(slug: string): { stateSlug: string; year: number } | null {
+    const match = slug.match(/^(.*)-bank-holiday-(2026|2027)$/);
+    if (!match) return null;
+    return { stateSlug: match[1], year: Number(match[2]) };
+}
 
 // Helper to load holidays server-side for Metadata
-async function getHolidayMetadata(stateName: string, csvData: CsvHolidayRow[]) {
+async function getHolidayMetadata(stateName: string, csvData: CsvHolidayRow[], year: number) {
     try {
         // Use standard merger to get accurate counts (weekends + 2nd/4th sats + csv dates)
-        const holidays = getCombinedHolidays(csvData, stateName, 2026);
+        const holidays = getCombinedHolidays(csvData, stateName, year);
 
         // Count: Total closed days
         const holidayCount = holidays.length;
@@ -36,11 +41,12 @@ async function getHolidayMetadata(stateName: string, csvData: CsvHolidayRow[]) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     const { slug } = await params;
 
-    if (!slug.endsWith("-bank-holiday-2026")) {
+    const parsed = parseCalendarSlug(slug);
+    if (!parsed) {
         return {};
     }
 
-    const stateSlug = slug.replace("-bank-holiday-2026", "");
+    const { stateSlug, year } = parsed;
     let stateName = "All States";
     const potentialName = slugToState(stateSlug);
 
@@ -52,15 +58,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     const csvData = await fetchHolidaysCsv();
 
     // Fetch data-driven counts
-    const { holidayCount, topHolidays } = await getHolidayMetadata(stateName, csvData);
+    const { holidayCount } = await getHolidayMetadata(stateName, csvData, year);
 
     const title = stateName === "All States"
-        ? "Official Bank Holiday Calendar 2026 - All India State-wise List"
-        : `${stateName} Bank Holidays 2026: Official List & Calendar`;
+        ? `Official Bank Holiday Calendar ${year} - All India State-wise List`
+        : `${stateName} Bank Holidays ${year}: Official List & Calendar`;
 
     const description = stateName === "All States"
-        ? `Official Bank Holiday Calendar 2026 for all Indian States/UTs. Check bank open/closed status, RBI 2nd/4th Saturday closures, and festival holidays.`
-        : `${stateName} Bank Holidays 2026: ${holidayCount}+ official closures incl. national/state holidays and RBI 2nd/4th Saturdays. View month-wise list + calendar.`;
+        ? `Official Bank Holiday Calendar ${year} for all Indian States/UTs. Check bank open/closed status, RBI 2nd/4th Saturday closures, and festival holidays.`
+        : `${stateName} Bank Holidays ${year}: ${holidayCount}+ official closures incl. national/state holidays and RBI 2nd/4th Saturdays. View month-wise list + calendar.`;
 
     // Canonical strictly based on slug
     const canonicalUrl = `${BASE_URL}/${slug}`;
@@ -86,12 +92,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export async function generateStaticParams() {
-    return [
-        { slug: "all-bank-holiday-2026" },
+    return SUPPORTED_YEARS.flatMap((year) => [
+        { slug: `all-bank-holiday-${year}` },
         ...INDIAN_STATES.map((state) => ({
-            slug: `${stateToSlug(state)}-bank-holiday-2026`,
+            slug: `${stateToSlug(state)}-bank-holiday-${year}`,
         })),
-    ];
+    ]);
 }
 
 import { buildBreadcrumbList, buildFAQPage, buildHolidayDataset } from "@/src/lib/schema";
@@ -102,11 +108,12 @@ export default async function StateCalendarPage({ params }: { params: Promise<{ 
     const slugParam = resolvedParams.slug;
 
     // Validation check
-    if (!slugParam.endsWith("-bank-holiday-2026")) {
+    const parsed = parseCalendarSlug(slugParam);
+    if (!parsed) {
         notFound();
     }
 
-    const stateSlug = slugParam.replace("-bank-holiday-2026", "");
+    const { stateSlug, year } = parsed;
     let initialStateName = "All States/UTs";
 
     if (stateSlug !== "all") {
@@ -122,21 +129,21 @@ export default async function StateCalendarPage({ params }: { params: Promise<{ 
     const csvData = await fetchHolidaysCsv();
 
     // --- Schema Generation ---
-    const { holidayCount } = await getHolidayMetadata(initialStateName, csvData);
+    const { holidayCount } = await getHolidayMetadata(initialStateName, csvData, year);
     const canonicalUrl = `${BASE_URL}/${slugParam}`;
     const description = initialStateName === "All States/UTs"
-        ? `Official Bank Holiday Calendar 2026 for all Indian States/UTs.`
-        : `${initialStateName} Bank Holidays 2026: ${holidayCount}+ official closures incl. national/state holidays and RBI 2nd/4th Saturdays.`;
+        ? `Official Bank Holiday Calendar ${year} for all Indian States/UTs.`
+        : `${initialStateName} Bank Holidays ${year}: ${holidayCount}+ official closures incl. national/state holidays and RBI 2nd/4th Saturdays.`;
 
     const breadcrumbSchema = buildBreadcrumbList([
         { name: "Home", item: BASE_URL },
         { name: initialStateName, item: canonicalUrl },
-        { name: "2026 Calendar", item: canonicalUrl } // Self reference for simplified trail
+        { name: `${year} Calendar`, item: canonicalUrl } // Self reference for simplified trail
     ]);
 
     const datasetSchema = buildHolidayDataset({
         stateName: initialStateName,
-        year: 2026,
+        year,
         canonicalUrl,
         holidayCount,
         description
@@ -164,6 +171,7 @@ export default async function StateCalendarPage({ params }: { params: Promise<{ 
                 slug={slugParam}
                 initialStateName={initialStateName}
                 initialHolidays={csvData}
+                year={year}
             />
         </>
     );

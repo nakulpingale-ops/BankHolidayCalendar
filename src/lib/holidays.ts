@@ -72,43 +72,56 @@ export function enrichCsvData(data: CsvHolidayRow[]): CsvHolidayRow[] {
     }));
 }
 
-// 1. Fetch and Parse CSV (runtime, never cached)
-export async function fetchHolidaysCsv(): Promise<CsvHolidayRow[]> {
+export interface HolidaySourceConfig {
+    year: number;
+    localPath: string;
+    remoteUrl: string;
+}
+
+export const HOLIDAY_SOURCES: HolidaySourceConfig[] = [
+    {
+        year: 2026,
+        localPath: "/holidays2026.csv",
+        remoteUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS1Ahvu0GCKd8m3pQrA3nY44QTk4sB-NAULWgef9olKoJ6gqQxqGVyyYu20TBBYTVgh6m31HY-_f2kb/pub?output=csv",
+    },
+    {
+        year: 2027,
+        localPath: "/holidays2027.csv",
+        remoteUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS1Ahvu0GCKd8m3pQrA3nY44QTk4sB-NAULWgef9olKoJ6gqQxqGVyyYu20TBBYTVgh6m31HY-_f2kb/pub?gid=1540451174&single=true&output=csv",
+    },
+];
+
+async function fetchSingleCsv(source: HolidaySourceConfig, baseUrl: string): Promise<CsvHolidayRow[]> {
     let text = "";
 
     // A. Try Local Public File first (Fastest)
     try {
-        // Resolve absolute URL for server-side fetches, relative for client
-        const baseUrl = typeof window !== "undefined" 
-            ? "" 
-            : (process.env.NEXT_PUBLIC_BASE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"));
-        
-        const localUrl = `${baseUrl}/holidays2026.csv`;
+        const localUrl = `${baseUrl}${source.localPath}`;
         const localResponse = await fetch(localUrl, { cache: "no-store" });
-        
+
         if (localResponse.ok) {
             text = await localResponse.text();
-            console.log("CSV FETCHED FROM LOCAL");
+            console.log(`CSV FETCHED FROM LOCAL (${source.year})`);
         } else {
             throw new Error(`Local fetch HTTP ${localResponse.status}`);
         }
-    } catch (localError) {
-        console.log("Local CSV fetch failed, falling back to Google Sheets");
-        
+    } catch {
+        console.log(`Local CSV fetch failed for ${source.year}, falling back to Google Sheets`);
+
         // B. Fallback to Google Sheets
         try {
-            const remoteResponse = await fetch("https://docs.google.com/spreadsheets/d/e/2PACX-1vS1Ahvu0GCKd8m3pQrA3nY44QTk4sB-NAULWgef9olKoJ6gqQxqGVyyYu20TBBYTVgh6m31HY-_f2kb/pub?output=csv", {
+            const remoteResponse = await fetch(source.remoteUrl, {
                 cache: "no-store",
             });
-            
+
             if (!remoteResponse.ok) {
-                console.error("REMOTE CSV FETCH FAILED – HTTP", remoteResponse.status);
+                console.error(`REMOTE CSV FETCH FAILED (${source.year}) – HTTP`, remoteResponse.status);
                 return [];
             }
             text = await remoteResponse.text();
-            console.log("CSV FETCHED FROM GOOGLE SHEETS");
+            console.log(`CSV FETCHED FROM GOOGLE SHEETS (${source.year})`);
         } catch (remoteError) {
-            console.error("BOTH CSV FETCHES FAILED", remoteError);
+            console.error(`BOTH CSV FETCHES FAILED (${source.year})`, remoteError);
             return [];
         }
     }
@@ -126,12 +139,44 @@ export async function fetchHolidaysCsv(): Promise<CsvHolidayRow[]> {
             }
         });
 
-        console.log("CSV PARSED –", data.length, "rows loaded");
-        return enrichCsvData(data); // Add stateKey
+        console.log(`CSV PARSED (${source.year}) –`, data.length, "rows loaded");
+        return enrichCsvData(data);
     } catch (parseError) {
-        console.error("CSV PARSE FAILED", parseError);
+        console.error(`CSV PARSE FAILED (${source.year})`, parseError);
         return [];
     }
+}
+
+// 1. Fetch and Parse CSVs for all configured years (runtime, never cached)
+export async function fetchHolidaysCsv(): Promise<CsvHolidayRow[]> {
+    const baseUrl = typeof window !== "undefined"
+        ? ""
+        : (process.env.NEXT_PUBLIC_BASE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"));
+
+    const results = await Promise.all(
+        HOLIDAY_SOURCES.map((source) => fetchSingleCsv(source, baseUrl))
+    );
+
+    return results.flat();
+}
+
+/**
+ * Derive sorted list of available years from loaded CSV rows (falling back to configured source years).
+ */
+export function getAvailableHolidayYears(csvData: CsvHolidayRow[]): number[] {
+    const years = new Set<number>();
+    for (const row of csvData) {
+        const item = normalizeCsvRow(row);
+        if (item) {
+            years.add(getYear(item.date));
+        }
+    }
+    if (years.size === 0) {
+        for (const source of HOLIDAY_SOURCES) {
+            years.add(source.year);
+        }
+    }
+    return Array.from(years).sort((a, b) => a - b);
 }
 
 // Helper: Returns today's date in YYYY-MM-DD (local time zone safe)
@@ -239,29 +284,30 @@ export function getCombinedHolidays(csvData: CsvHolidayRow[], selectedState: str
     // B. Compute Banking Holidays (Saturdays)
     const saturdays = computeBankingHolidays(year, selectedState);
 
-    // C. Merge & Dedupe
-    // Priority: CSV (Specific Name) > Computed Banking (Generic)
-    // If a CSV holiday falls on a 2nd Saturday, we keep the CSV one (usually more descriptive).
-    // Or we can keep both if we want to show multiple reasons, but typically one row is better.
-    // Let's use a Map by DateISO
-
-    const holidayMap = new Map<string, HolidayItem>();
+    // C. Merge & Retain Multiple Holidays per Date
+    // Priority: CSV (Official) > Computed Banking (Generic 2nd/4th Sat & Sunday)
+    // Multiple distinct CSV holidays falling on the same date are all preserved.
+    const holidayMap = new Map<string, HolidayItem[]>();
+    const isGenericWeekend = (item: HolidayItem) =>
+        item.name === "Second Saturday" || item.name === "Fourth Saturday" || item.name === "Sunday";
 
     // 1. Add Saturdays first
     saturdays.forEach(sat => {
-        holidayMap.set(sat.dateISO, sat);
+        holidayMap.set(sat.dateISO, [sat]);
     });
 
-    // 2. Overwrite with CSV (Official) holidays
+    // 2. Add CSV (Official) holidays, replacing generic placeholders while retaining all distinct CSV holidays
     csvHolidays.forEach(hol => {
-        if (holidayMap.has(hol.dateISO)) {
-            // Already exists (it's a Saturday). 
-            // If the CSV says it's a holiday, it probably has a specific name (e.g., "Second Saturday" or "Festival")
-            // Use the CSV version as it likely has the specific name.
-            // Exception: If CSV just says "Second Saturday" and we generated "Second Saturday", it's same.
-            holidayMap.set(hol.dateISO, hol);
-        } else {
-            holidayMap.set(hol.dateISO, hol);
+        const existing = holidayMap.get(hol.dateISO) || [];
+        const nonGeneric = existing.filter(item => !isGenericWeekend(item));
+        const alreadyPresent = nonGeneric.some(
+            item => item.name.trim().toLowerCase() === hol.name.trim().toLowerCase() &&
+                normalizeKey(item.state) === normalizeKey(hol.state)
+        );
+        if (!alreadyPresent) {
+            holidayMap.set(hol.dateISO, [...nonGeneric, hol]);
+        } else if (nonGeneric.length !== existing.length) {
+            holidayMap.set(hol.dateISO, nonGeneric);
         }
     });
 
@@ -275,14 +321,14 @@ export function getCombinedHolidays(csvData: CsvHolidayRow[], selectedState: str
         const jan1Date = new Date(year, 0, 1);
         const jan1ISO = format(jan1Date, "yyyy-MM-dd");
         if (!holidayMap.has(jan1ISO)) {
-            holidayMap.set(jan1ISO, {
+            holidayMap.set(jan1ISO, [{
                 date: jan1Date,
                 dateISO: jan1ISO,
                 name: "New Year's Day",
                 state: selectedState,
                 type: "State",
                 dayOfWeek: format(jan1Date, "EEE")
-            });
+            }]);
         }
     }
 
@@ -295,19 +341,21 @@ export function getCombinedHolidays(csvData: CsvHolidayRow[], selectedState: str
     sundays.forEach(sunDate => {
         const sunISO = format(sunDate, "yyyy-MM-dd");
         if (!holidayMap.has(sunISO)) {
-            holidayMap.set(sunISO, {
+            holidayMap.set(sunISO, [{
                 date: sunDate,
                 dateISO: sunISO,
                 name: "Sunday",
                 state: selectedState,
                 type: "Weekend",
                 dayOfWeek: "Sun"
-            });
+            }]);
         }
     });
 
-    // D. Convert back to array and Sort
-    return Array.from(holidayMap.values()).sort((a, b) => a.date.getTime() - b.date.getTime());
+    // D. Flatten and Sort chronologically
+    return Array.from(holidayMap.values())
+        .flat()
+        .sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 // 5. Get Next Bank Closure (for Hero)
 export function getNextBankClosure(holidays: HolidayItem[], fromDate: Date = new Date()): { date: Date, name: string } | null {

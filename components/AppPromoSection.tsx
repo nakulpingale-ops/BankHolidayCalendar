@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Download, Smartphone, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Download, Smartphone, X, ChevronLeft, ChevronRight, PhoneCall, ArrowRight } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { DownloadQRModal } from "./DownloadQRModal";
 
@@ -43,42 +43,60 @@ export function AppPromoSection() {
     };
 
     return (
-        <section className="w-full pb-12 md:pb-16 pt-4 md:pt-8 text-white relative z-50 print:hidden">
+        <section className="w-full pb-12 md:pb-16 pt-4 md:pt-8 -mt-[12px] !text-white relative z-50 print:hidden">
             <div className="w-full max-w-none px-4 sm:max-w-[1050px] sm:mx-auto">
                 
-                {/* 1. Header Styling Alignment */}
-                <div className="flex items-center justify-between mb-[8px]">
-                    <div className="flex items-start md:items-center gap-3">
-                        <Smartphone className="w-6 h-6 text-[#2563eb] stroke-[2]" />
-                        <h2 className="text-2xl font-bold tracking-tight">Get the Full BANKODE Experience</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 xl:gap-8 w-full mt-4 mb-8">
+                    {/* Bank Helpline Section */}
+                    <div className="flex flex-col h-full w-full">
+                        <div className="flex items-start gap-3 mb-[8px]">
+                            <PhoneCall className="w-6 h-6 text-[#2563eb] shrink-0" />
+                            <h2 className="text-xl md:text-2xl font-bold tracking-tight leading-tight">Need to Contact Your Bank?</h2>
+                        </div>
+                        <div className="w-full bg-[#121212]/80 backdrop-blur-sm border-[0.25px] border-[#2563eb]/45 rounded-xl p-6 shadow-xl flex flex-col h-full">
+                            <p className="text-gray-400 text-[14px] leading-relaxed mb-6 flex-grow">
+                                Access verified customer care helplines for major banks in India. Quickly report fraud, block your card, or get immediate support from authorized bank representatives.
+                            </p>
+                            <Link
+                                href="/bank-helplines"
+                                className="w-full h-14 bg-[#2563eb] hover:bg-[#1d4ed8] !text-white text-sm font-medium px-8 rounded-xl transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer shadow-lg shadow-blue-500/10 mt-auto"
+                            >
+                                View Bank Helplines
+                                <ArrowRight className="w-5 h-5 !text-white" />
+                            </Link>
+                        </div>
                     </div>
-                </div>
 
-                <div className="w-full bg-[#121212]/80 backdrop-blur-sm border-[0.25px] border-[#2563eb]/45 rounded-xl p-6 shadow-xl grid grid-cols-1 md:grid-cols-2 items-center gap-6 mt-4 mb-8">
-                    <div className="w-full">
-                        <p className="text-gray-400 text-[14px] leading-relaxed">
-                            Track bank holidays, plan smart leaves, receive holiday notifications, explore long weekends, and access state-wise calendars — all in one beautifully designed app built for bank employees and everyday planners.
-                        </p>
-                    </div>
+                    {/* App Promo Section */}
+                    <div className="flex flex-col h-full w-full">
+                        <div className="flex items-start gap-3 mb-[8px]">
+                            <Smartphone className="w-6 h-6 text-[#2563eb] stroke-[2] shrink-0" />
+                            <h2 className="text-xl md:text-2xl font-bold tracking-tight leading-tight">Get the Full BANKODE Experience</h2>
+                        </div>
+                        <div className="w-full bg-[#121212]/80 backdrop-blur-sm border-[0.25px] border-[#2563eb]/45 rounded-xl p-6 shadow-xl flex flex-col h-full">
+                            <p className="text-gray-400 text-[14px] leading-relaxed mb-6 flex-grow">
+                                Track bank holidays, plan smart leaves, receive holiday notifications, explore long weekends, and access state-wise calendars — all in one beautifully designed app.
+                            </p>
+                            <div className="flex flex-col w-full mt-auto">
+                                <button
+                                    onClick={() => setIsQRModalOpen(true)}
+                                    className="w-full h-14 bg-[#2563eb] hover:bg-[#1d4ed8] !text-white text-sm font-medium px-8 rounded-xl transition-all hidden md:flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer"
+                                >
+                                    Download App
+                                    <Download className="w-5 h-5 !text-white" />
+                                </button>
 
-                    <div className="flex flex-col w-full">
-                        <button
-                            onClick={() => setIsQRModalOpen(true)}
-                            className="w-full h-14 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-medium px-8 rounded-xl transition-all hidden md:flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer shadow-lg shadow-blue-500/10"
-                        >
-                            Download App
-                            <Download className="w-5 h-5 text-white" />
-                        </button>
-
-                        <Link
-                            href="https://play.google.com/store/apps/details?id=com.holbank.bankholiday"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="w-full h-14 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-medium px-8 rounded-xl transition-all flex md:hidden items-center justify-center gap-2 active:scale-[0.98] cursor-pointer shadow-lg shadow-blue-500/10"
-                        >
-                            Download App
-                            <Download className="w-5 h-5 text-white" />
-                        </Link>
+                                <Link
+                                    href="https://play.google.com/store/apps/details?id=com.holbank.bankholiday"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-full h-14 bg-[#2563eb] hover:bg-[#1d4ed8] !text-white text-sm font-medium px-8 rounded-xl transition-all flex md:hidden items-center justify-center gap-2 active:scale-[0.98] cursor-pointer"
+                                >
+                                    Download App
+                                    <Download className="w-5 h-5 !text-white" />
+                                </Link>
+                            </div>
+                        </div>
                     </div>
                 </div>
 

@@ -20,7 +20,7 @@ function CanonicalUrlInner() {
 
         // Preserve only the 'state' parameter (page identity)
         // Exception: On state-specific slug pages, we don't need ?state parameter
-        const isStateSlugPage = pathname.endsWith("-bank-holiday-2026");
+        const isStateSlugPage = /-bank-holiday-(2026|2027)$/.test(pathname);
         const stateParam = searchParams.get('state');
         if (stateParam && !isStateSlugPage) {
             canonicalUrl += `?state=${encodeURIComponent(stateParam)}`;

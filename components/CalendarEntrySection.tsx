@@ -24,7 +24,7 @@ export function CalendarEntrySection() {
     ];
 
     return (
-        <section id="official-calendar-2026" className="w-full py-8 text-white relative z-[60] -mt-[85px] md:-mt-[97px] mb-0 scroll-mt-[400px]">
+        <section id="official-calendar-2026" className="w-full py-8 text-white relative z-[60] -mt-[53px] md:-mt-[65px] mb-0 scroll-mt-[400px]">
             <div className="w-full max-w-none px-4 sm:max-w-[1050px] sm:mx-auto">
                 <div className="flex items-start md:items-center gap-3 mb-[8px]">
                     <div
@@ -58,7 +58,7 @@ export function CalendarEntrySection() {
                     {/* CTA Button - 50% Width */}
                     <button
                         onClick={handleNavigate}
-                        className="w-full h-14 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-medium px-8 rounded-xl transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer shadow-lg shadow-blue-500/10"
+                        className="w-full h-14 bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-medium px-8 rounded-xl transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer"
                     >
                         {entrySectionState === "all" ? <>View All States/UTs 2026<br className="sm:hidden" /> Holiday List</> : <>View {entrySectionState} 2026<br className="sm:hidden" /> Holiday List</>}
                         <ArrowRight className="w-5 h-5 text-white" />

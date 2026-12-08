@@ -13,7 +13,7 @@ const COMPARE_STATES = [
     "Telangana"
 ];
 
-export function CompareStates({ currentState }: { currentState: string }) {
+export function CompareStates({ currentState, year = 2026 }: { currentState: string; year?: number }) {
     // Filter out the current state so we don't link to self
     const statesToShow = COMPARE_STATES.filter(s => s !== currentState);
 
@@ -24,15 +24,15 @@ export function CompareStates({ currentState }: { currentState: string }) {
                 {statesToShow.map(state => (
                     <Link
                         key={state}
-                        href={`/${stateToSlug(state)}-bank-holiday-2026`}
+                        href={`/${stateToSlug(state)}-bank-holiday-${year}`}
                         className="text-sm text-gray-400 hover:text-[#2563eb] transition-colors"
                     >
-                        {state} Holidays 2026
+                        {state} Holidays {year}
                     </Link>
                 ))}
             </div>
             <div className="mt-4 pt-4 border-t border-white/5 text-center">
-                <Link href="/all-bank-holiday-2026" className="text-xs text-gray-500 hover:text-white transition-colors uppercase tracking-wider font-bold">
+                <Link href={`/all-bank-holiday-${year}`} className="text-xs text-gray-500 hover:text-white transition-colors uppercase tracking-wider font-bold">
                     View All States
                 </Link>
             </div>
