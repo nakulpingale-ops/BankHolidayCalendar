@@ -95,7 +95,7 @@ export function HolidayProvider({ children }: { children: React.ReactNode }) {
                 );
 
                 if (matchedState) {
-                    setSelectedState(matchedState);
+                    setSelectedStateInternal(matchedState);
                     return matchedState;
                 }
             }
